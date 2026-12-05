@@ -11,8 +11,8 @@ install:
     cd backend && cargo fetch
     @echo "Installing Elixir dependencies..."
     cd elixir && mix deps.get
-    @echo "Installing frontend dependencies (ReScript)..."
-    cd frontend && npm install
+    @echo "Building the pinned AffineScript compiler (frontend)..."
+    scripts/install-affinescript.sh
     @echo "✓ All dependencies installed"
 
 # Run backend tests
@@ -25,12 +25,14 @@ test-elixir:
     @echo "Running Elixir tests..."
     cd elixir && mix test
 
-# Run frontend tests
+# Run frontend tests: type-check every .affine source, then build them
 test-frontend:
-    @echo "Running ReScript build (type check)..."
-    cd frontend && npm run res:build
-    @echo "Running Deno tests..."
-    cd frontend && deno task test || true
+    #!/usr/bin/env bash
+    set -euo pipefail
+    files=$(find frontend/src -name "*.affine" | sort)
+    [ -n "$files" ] || { echo "no frontend/src/**/*.affine to test" >&2; exit 1; }
+    for f in $files; do scripts/affinescript.sh check "$f"; done
+    just build-frontend
 
 # Run all tests
 test: test-backend test-elixir test-frontend
@@ -42,8 +44,7 @@ fmt:
     cd backend && cargo fmt
     @echo "Formatting Elixir code..."
     cd elixir && mix format
-    @echo "Formatting frontend code..."
-    cd frontend && deno fmt
+    @echo "Frontend: skipped, the AffineScript compiler has no formatter yet"
 
 # Lint code
 lint:
@@ -51,10 +52,8 @@ lint:
     cd backend && cargo clippy -- -D warnings
     @echo "Linting Elixir..."
     cd elixir && mix credo || true
-    @echo "Linting frontend..."
-    cd frontend && deno lint
-    @echo "Type-checking ReScript..."
-    cd frontend && npm run res:build
+    @echo "Linting frontend (AffineScript)..."
+    for f in $(find frontend/src -name "*.affine" | sort); do scripts/affinescript.sh lint "$f" || exit 1; done
 
 # Run backend locally
 run-backend:
@@ -66,11 +65,10 @@ run-elixir:
     @echo "Starting Elixir CRDT node..."
     cd elixir && mix run --no-halt
 
-# Run frontend locally
+# Run frontend locally (no dev server exists yet: the sources are stubs)
 run-frontend:
-    @echo "Starting ReScript + Deno dev server..."
-    cd frontend && npm run res:watch &
-    cd frontend && deno task dev
+    @echo "No frontend dev server yet: frontend/src/*.affine are stubs. Build with just build-frontend." >&2
+    @exit 1
 
 # Build all components
 build: build-backend build-elixir build-frontend
@@ -85,12 +83,17 @@ build-elixir:
     @echo "Building Elixir..."
     cd elixir && mix compile
 
-# Build frontend for production
+# Build frontend: compile every .affine source to a Bun ES module in frontend/out/
 build-frontend:
-    @echo "Compiling ReScript..."
-    cd frontend && npm run res:build
-    @echo "Building with Deno..."
-    cd frontend && deno task build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    files=$(find frontend/src -name "*.affine" | sort)
+    [ -n "$files" ] || { echo "no frontend/src/**/*.affine to build" >&2; exit 1; }
+    for f in $files; do
+        out="frontend/out/${f#frontend/src/}"; out="${out%.affine}.bun.js"
+        mkdir -p "$(dirname "$out")"
+        scripts/affinescript.sh compile "$f" -o "$out"
+    done
 
 # Start all services with Podman Compose
 up:
@@ -155,7 +158,7 @@ clean-all: clean
     @echo "Removing all artifacts..."
     rm -rf backend/target
     rm -rf elixir/_build elixir/deps
-    rm -rf frontend/node_modules frontend/lib/bs frontend/dist
+    rm -rf frontend/out
     @echo "Deep clean complete"
 
 # Security audit
@@ -165,8 +168,7 @@ audit:
     cd backend && cargo audit || (echo "Install cargo-audit: cargo install cargo-audit" && true)
     @echo "Checking Elixir dependencies..."
     cd elixir && mix hex.audit || true
-    @echo "Checking frontend dependencies..."
-    cd frontend && npm audit || true
+    @echo "Frontend: no third-party dependencies (AffineScript sources only)"
 
 # Database migrations (when implemented)
 migrate:
@@ -249,16 +251,16 @@ check-env:
     @command -v cargo >/dev/null 2>&1 || (echo "✗ Cargo not found" && exit 1)
     @command -v elixir >/dev/null 2>&1 || (echo "✗ Elixir not found" && exit 1)
     @command -v mix >/dev/null 2>&1 || (echo "✗ Mix not found" && exit 1)
-    @command -v node >/dev/null 2>&1 || (echo "✗ Node.js not found" && exit 1)
-    @command -v deno >/dev/null 2>&1 || (echo "✗ Deno not found" && exit 1)
+    @scripts/affinescript.sh --version >/dev/null 2>&1 || (echo "✗ AffineScript not found: run scripts/install-affinescript.sh" && exit 1)
+    @command -v bun >/dev/null 2>&1 || (echo "✗ Bun not found" && exit 1)
     @command -v podman >/dev/null 2>&1 || (echo "✗ Podman not found" && exit 1)
     @echo "✓ All required tools found"
     @rustc --version
     @cargo --version
     @elixir --version | head -n 1
     @mix --version | head -n 1
-    @node --version
-    @deno --version | head -n 1
+    @scripts/affinescript.sh --version
+    @bun --version
     @podman --version
 
 # Development setup
