@@ -9,13 +9,14 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 pinned="$root/.affinescript/compiler"
 
+compiler=""
 if [ -z "${AFFINESCRIPT:-}" ]; then
   if [ -x "$pinned/_build/default/bin/main.exe" ]; then
-    AFFINESCRIPT="$pinned/_build/default/bin/main.exe"
+    compiler="$pinned/_build/default/bin/main.exe"
   elif command -v affinescript >/dev/null 2>&1; then
-    AFFINESCRIPT=affinescript
+    compiler=affinescript
   else
-    echo "affinescript not found. Run 'just setup-compiler' (scripts/install-affinescript.sh) first." >&2
+    echo "affinescript not found. Run scripts/install-affinescript.sh first." >&2
     exit 127
   fi
 fi
@@ -24,5 +25,9 @@ if [ -z "${AFFINESCRIPT_STDLIB:-}" ] && [ -d "$pinned/stdlib" ]; then
 fi
 export AFFINESCRIPT_PATH="$root/frontend/src${AFFINESCRIPT_PATH:+:$AFFINESCRIPT_PATH}"
 
-# shellcheck disable=SC2086 # AFFINESCRIPT may be a multi-word command
+# A path chosen here is one word, even if the checkout path has spaces.
+if [ -n "$compiler" ]; then
+  exec "$compiler" "$@"
+fi
+# shellcheck disable=SC2086 # a user-set AFFINESCRIPT may be a multi-word command
 exec $AFFINESCRIPT "$@"

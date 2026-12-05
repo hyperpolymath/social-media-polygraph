@@ -29,9 +29,12 @@ test-elixir:
 test-frontend:
     #!/usr/bin/env bash
     set -euo pipefail
-    files=$(find frontend/src -name "*.affine" | sort)
-    [ -n "$files" ] || { echo "no frontend/src/**/*.affine to test" >&2; exit 1; }
-    for f in $files; do scripts/affinescript.sh check "$f"; done
+    n=0
+    while IFS= read -r -d '' f; do
+        scripts/affinescript.sh check "$f"
+        n=$((n + 1))
+    done < <(find frontend/src -name "*.affine" -print0 | sort -z)
+    [ "$n" -gt 0 ] || { echo "no frontend/src/**/*.affine to test" >&2; exit 1; }
     just build-frontend
 
 # Run all tests
@@ -53,7 +56,7 @@ lint:
     @echo "Linting Elixir..."
     cd elixir && mix credo || true
     @echo "Linting frontend (AffineScript)..."
-    for f in $(find frontend/src -name "*.affine" | sort); do scripts/affinescript.sh lint "$f" || exit 1; done
+    find frontend/src -name "*.affine" -print0 | sort -z | xargs -0 -r -n1 scripts/affinescript.sh lint
 
 # Run backend locally
 run-backend:
@@ -87,13 +90,14 @@ build-elixir:
 build-frontend:
     #!/usr/bin/env bash
     set -euo pipefail
-    files=$(find frontend/src -name "*.affine" | sort)
-    [ -n "$files" ] || { echo "no frontend/src/**/*.affine to build" >&2; exit 1; }
-    for f in $files; do
+    n=0
+    while IFS= read -r -d '' f; do
         out="frontend/out/${f#frontend/src/}"; out="${out%.affine}.bun.js"
         mkdir -p "$(dirname "$out")"
         scripts/affinescript.sh compile "$f" -o "$out"
-    done
+        n=$((n + 1))
+    done < <(find frontend/src -name "*.affine" -print0 | sort -z)
+    [ "$n" -gt 0 ] || { echo "no frontend/src/**/*.affine to build" >&2; exit 1; }
 
 # Start all services with Podman Compose
 up:
@@ -150,7 +154,7 @@ clean:
     @echo "Cleaning build artifacts..."
     rm -rf backend/target
     rm -rf elixir/_build elixir/deps
-    rm -rf frontend/lib/bs frontend/dist
+    rm -rf frontend/lib/bs frontend/dist frontend/out
     @echo "Clean complete"
 
 # Clean everything including dependencies
@@ -158,7 +162,6 @@ clean-all: clean
     @echo "Removing all artifacts..."
     rm -rf backend/target
     rm -rf elixir/_build elixir/deps
-    rm -rf frontend/out
     @echo "Deep clean complete"
 
 # Security audit
@@ -244,16 +247,23 @@ release VERSION:
     @echo "4. Create git tag: git tag -a v{{VERSION}} -m 'Release {{VERSION}}'"
     @echo "5. Push: git push && git push --tags"
 
-# Check environment setup
-check-env:
-    @echo "Checking environment..."
+# Check the tools `install` needs. The AffineScript compiler is not one:
+# `install` builds it.
+check-prereqs:
+    @echo "Checking prerequisites..."
     @command -v rustc >/dev/null 2>&1 || (echo "✗ Rust not found" && exit 1)
     @command -v cargo >/dev/null 2>&1 || (echo "✗ Cargo not found" && exit 1)
     @command -v elixir >/dev/null 2>&1 || (echo "✗ Elixir not found" && exit 1)
     @command -v mix >/dev/null 2>&1 || (echo "✗ Mix not found" && exit 1)
-    @scripts/affinescript.sh --version >/dev/null 2>&1 || (echo "✗ AffineScript not found: run scripts/install-affinescript.sh" && exit 1)
+    @command -v git >/dev/null 2>&1 || (echo "✗ git not found" && exit 1)
+    @command -v opam >/dev/null 2>&1 || command -v dune >/dev/null 2>&1 || (echo "✗ opam or dune not found (needed to build AffineScript)" && exit 1)
     @command -v bun >/dev/null 2>&1 || (echo "✗ Bun not found" && exit 1)
     @command -v podman >/dev/null 2>&1 || (echo "✗ Podman not found" && exit 1)
+    @echo "✓ Prerequisites found"
+
+# Check environment setup, including the built AffineScript compiler
+check-env: check-prereqs
+    @scripts/affinescript.sh --version >/dev/null 2>&1 || (echo "✗ AffineScript not found: run scripts/install-affinescript.sh" && exit 1)
     @echo "✓ All required tools found"
     @rustc --version
     @cargo --version
@@ -264,7 +274,8 @@ check-env:
     @podman --version
 
 # Development setup
-dev-setup: check-env install
+dev-setup: check-prereqs install
+    @scripts/affinescript.sh --version >/dev/null 2>&1 || (echo "✗ AffineScript did not build: see scripts/install-affinescript.sh" && exit 1)
     @echo "Setting up development environment..."
     @echo "Copying environment file..."
     @test -f .env || cp .env.example .env
