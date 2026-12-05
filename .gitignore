@@ -96,3 +96,8 @@ yarn.lock
 
 # Pages output
 /_site/
+
+# Pinned AffineScript compiler (scripts/install-affinescript.sh)
+/.affinescript/
+# Compiled frontend (just build-frontend)
+/frontend/out/
