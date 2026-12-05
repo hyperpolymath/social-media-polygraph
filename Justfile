@@ -230,7 +230,7 @@ _check-security:
 # Check test coverage
 _check-tests:
     @echo "Checking test coverage..."
-    cd backend && poetry run pytest --cov=app --cov-report=term-missing --cov-fail-under=0 || true
+    cd backend && cargo test --all-features || true
 
 # Generate API documentation
 docs:
@@ -242,7 +242,7 @@ docs:
 release VERSION:
     @echo "Creating release {{VERSION}}..."
     @echo "1. Update CHANGELOG.md"
-    @echo "2. Update version in pyproject.toml and package.json"
+    @echo "2. Update version in backend/Cargo.toml and package.json"
     @echo "3. Commit changes"
     @echo "4. Create git tag: git tag -a v{{VERSION}} -m 'Release {{VERSION}}'"
     @echo "5. Push: git push && git push --tags"
