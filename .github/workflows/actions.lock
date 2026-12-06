@@ -5,7 +5,7 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/ci.yml':
         - 'actions/checkout@v7.0.1'
-        - 'aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec'
+        - 'aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78'
         - 'github/codeql-action@v4.39.5'
     '.github/workflows/codeql.yml':
         - 'actions/checkout@v7.0.1'
@@ -94,9 +94,9 @@ dependencies:
         uses:
             - 'actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb'
             - 'actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8'
-    'aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec':
+    'aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78':
         ref: 'master'
-        commit: 'sha1-38b337fff0a2f984d5be173c99e3f633438167ec'
+        commit: 'sha1-475ab18123c21804f6ef7a5d0f5c80d7f136cc78'
         owner_id: 12783832
         repo_id: 268833180
         uses:
