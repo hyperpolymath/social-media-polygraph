@@ -32,10 +32,10 @@ gnu-grep = "latest"
 
 # Runnable tasks: `mise run build|test|lint|fmt`
 [tasks.build]
-run = "cargo build --release"
+run = "just build"
 
 [tasks.test]
-run = "cargo test"
+run = "just test"
 
 [tasks.lint]
 run = "bun install --frozen-lockfile && bunx --no-install --bun prettier --check ."
