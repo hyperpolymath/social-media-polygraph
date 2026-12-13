@@ -6,7 +6,7 @@ bun = "latest"
 
 # Package managers
 cargo = "latest"
-go-task = "latest"
+just = "latest"
 
 # Formatting & Linting
 shfmt = "latest"
@@ -29,7 +29,6 @@ gnu-grep = "latest"
 
 # Tool alias (maps a short name to a tool)
 [alias]
-task = "go-task"
 
 # Runnable tasks: `mise run build|test|lint|fmt`
 [tasks.build]
